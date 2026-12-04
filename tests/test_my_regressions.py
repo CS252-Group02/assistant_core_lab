@@ -5,7 +5,9 @@ Write at least three tests. Each one must:
   - FAIL on the old code (check by temporarily undoing your fix), and PASS after the fix.
 Use the fixtures `service`, `settings` from conftest.py, or build a TestClient like tests/test_security.py.
 """
-from assistant_core.models import Message
+import pytest
+
+from assistant_core.models import Intent, Message
 
 
 def test_example_greeting_still_works(service):
@@ -13,6 +15,20 @@ def test_example_greeting_still_works(service):
     assert "Hello" in service.handle(Message(text="hi")).answer
 
 
-# def test_<your_bug_1>(...):
+@pytest.mark.parametrize(
+    ("question", "amount"),
+    [
+        ("tuition for 18 credits and two retakes", "9,450,000"),
+        ("tuition for ONE retake and 18 credits", "8,775,000"),
+        ("tuition for 18 credits and ten retakes", "14,850,000"),
+    ],
+)
+def test_retake_number_as_word(service, question, amount):
+    """BUG-7: Spelled-out retake counts must contribute to the quoted tuition."""
+    response = service.handle(Message(text=question))
+    assert response.intent is Intent.FEE
+    assert response.answer == f"Your tuition is {amount} VND."
+
+
 # def test_<your_bug_2>(...):
 # def test_<your_bug_3>(...):

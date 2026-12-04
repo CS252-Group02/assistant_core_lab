@@ -18,21 +18,31 @@ __all__ = [
     "run_tool_call",
 ]
 
+RETAKE_WORD_COUNTS = {
+    word: count
+    for count, word in enumerate("one two three four five six seven eight nine ten".split(), start=1)
+}
+RETAKE_COUNT = re.compile(
+    rf"\b(?:(?P<digits>\d+)\s*|(?P<word>{'|'.join(RETAKE_WORD_COUNTS)})\s+)retakes?\b",
+    flags=re.IGNORECASE,
+)
+
 
 def parse_credits(text: str) -> tuple[int, int]:
-    """Extract (credits, retake_credits) from 'fee for 18 credits and 2 retake'."""
-    retake = re.search(r"(\d+)\s*retake", text, flags=re.IGNORECASE)
-    numbers = [int(n) for n in re.findall(r"\d+", text)]
-    retake_n = int(retake.group(1)) if retake else 0
-    others = numbers.copy()
-
+    """Extract regular credits and a retake count written as digits or one through ten."""
+    retake = RETAKE_COUNT.search(text)
+    retake_n = 0
     if retake:
-        others.remove(retake_n)
+        digits = retake.group("digits")
+        retake_n = int(digits) if digits is not None else RETAKE_WORD_COUNTS[retake.group("word").lower()]
+        # Remove the matched phrase so a numeric retake count cannot become the regular credit count.
+        text = f"{text[:retake.start()]} {text[retake.end():]}"
 
-    if not others:
+    credits = re.search(r"\d+", text)
+    if credits is None:
         raise InvalidRequest("How many credits?")
 
-    return others[0], retake_n
+    return int(credits.group()), retake_n
 
 
 def tuition(
