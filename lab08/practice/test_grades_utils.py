@@ -19,6 +19,19 @@ def test_letter():
 
 
 # ---- your regression tests (one per bug report) -----------------------------
-# def test_bug1_average_empty(): ...
-# def test_bug2_top_n_returns_n(): ...
-# def test_bug3_add_grade_new_book_each_time(): ...
+def test_bug1_average_empty_returns_zero():
+    assert average([]) == 0.0
+
+
+def test_bug2_top_n_returns_requested_count():
+    scores = {"An": 9, "Binh": 7, "Chi": 8, "Dung": 7}
+    assert top_n(scores, 3) == ["An", "Chi", "Binh"]
+
+
+def test_bug3_add_grade_uses_a_fresh_book_by_default():
+    first = add_grade("An", 8.0)
+    second = add_grade("Binh", 6.0)
+
+    assert first == {"An": [8.0]}
+    assert second == {"Binh": [6.0]}
+    assert first is not second
