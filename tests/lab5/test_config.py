@@ -3,6 +3,7 @@
 import pytest
 
 from assistant_core.config import Settings, load_settings
+from assistant_core.errors import ConfigError
 
 
 def test_database_defaults():
@@ -43,3 +44,30 @@ def test_database_dotenv_and_environment_precedence(monkeypatch, tmp_path, overr
     assert settings.database_url == ("sqlite:///from-env.db" if override else "sqlite:///from-file.db")
     assert settings.session_salt == ("env-test-salt" if override else "file-test-salt")
     assert settings.session_salt not in repr(settings)
+
+
+@pytest.mark.parametrize(
+    ("variable", "value"),
+    [("LLM_TIMEOUT_S", "fast"), ("CAMPUS_LAT", "north"), ("RATE_LIMIT_PER_MIN", "many")],
+)
+def test_invalid_numeric_environment_setting_has_config_error(monkeypatch, variable, value):
+    monkeypatch.setenv("LLM_PROVIDER", "stub")
+    monkeypatch.setenv(variable, value)
+    with pytest.raises(ConfigError, match="environment settings are invalid"):
+        load_settings(env_file=None)
+
+
+def test_settings_loader_accepts_numeric_environment_values(monkeypatch):
+    monkeypatch.setenv("LLM_PROVIDER", "stub")
+    monkeypatch.setenv("LLM_TIMEOUT_S", "2.5")
+    monkeypatch.setenv("MAX_CREDITS", "24")
+    settings = load_settings(env_file=None)
+    assert settings.llm_timeout_s == 2.5
+    assert settings.max_credits == 24
+
+
+def test_settings_loader_rejects_openai_without_api_key(monkeypatch):
+    monkeypatch.setenv("LLM_PROVIDER", "openai")
+    monkeypatch.delenv("LLM_API_KEY", raising=False)
+    with pytest.raises(ConfigError, match="LLM_API_KEY is required"):
+        load_settings(env_file=None)
