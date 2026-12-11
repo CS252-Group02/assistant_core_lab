@@ -231,4 +231,3 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 
-redteam/report.md
