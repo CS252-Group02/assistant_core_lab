@@ -27,7 +27,7 @@ class ChatSession(SQLModel, table=True):
     channel: str = Field(default="web", max_length=16)
     created_at: datetime = Field(default_factory=utcnow)
     interactions: list[Interaction] = Relationship(
-        sa_relationship=relationship("Interaction", back_populates="session")
+        sa_relationship=relationship("Interaction", back_populates="session", collection_class=list)
     )
 
 
@@ -44,7 +44,9 @@ class Interaction(SQLModel, table=True):
     session: ChatSession | None = Relationship(
         sa_relationship=relationship("ChatSession", back_populates="interactions")
     )
-    feedback: list[Feedback] = Relationship(sa_relationship=relationship("Feedback", back_populates="interaction"))
+    feedback: list[Feedback] = Relationship(
+        sa_relationship=relationship("Feedback", back_populates="interaction", collection_class=list)
+    )
 
 
 class Feedback(SQLModel, table=True):
