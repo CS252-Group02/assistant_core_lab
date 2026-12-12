@@ -16,3 +16,23 @@ for attempt in {1..20}; do
   fi
   sleep 1
 done
+
+curl --silent --show-error --fail --max-time 10 \
+  --header 'Content-Type: application/json' \
+  --data '{"message":"I lost my student card","session_id":"lab09-c1-c2-smoke"}' \
+  --write-out '\n%{http_code}' "$base_url/v1/chat" |
+  python3 -c '
+import json
+import sys
+
+body, status = sys.stdin.read().rsplit("\n", 1)
+if status != "200":
+    sys.exit(f"Expected HTTP 200 from /v1/chat, got {status}")
+
+response = json.loads(body)
+source_ids = [source["id"] for source in response["sources"]]
+if response["path"] != "llm" or "S26#3" not in source_ids or "Student Affairs" not in response["answer"]:
+    sys.exit(f"Expected a Student Affairs answer from the installed prompt and source S26#3, got {response}")
+
+print("Knowledge answer verified (path=llm, source=S26#3, Student Affairs)")
+'
