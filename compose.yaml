@@ -3,10 +3,10 @@
 services:
   api:
     build: .
-    image: study-assistant-api:0.9
+    image: study-assistant-api:${API_IMAGE_TAG:-0.9}
     env_file: .env                      # secrets stay on your machine, never in the image
     environment:
-      DATABASE_URL: sqlite:////data/assistant.db
+      DATABASE_URL: sqlite:////data/assistant.db # override the host .env SQLite path
     ports:
       - "8000:8000"
     volumes:
@@ -21,7 +21,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.ui
-    image: study-assistant-ui:0.9
+    image: study-assistant-ui:${UI_IMAGE_TAG:-0.9}
     environment:
       ASSISTANT_API_URL: http://api:8000
     ports:
