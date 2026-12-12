@@ -1,0 +1,26 @@
+Revision: 89c863cd7c84908a33d84a9296373519be5310a8
+Host: Microsoft Windows NT 10.0.26300.0
+Docker Server: 29.10.1
+Docker Compose version v5.8.1
+Build and start: docker compose -p lab09-nghia-check up --build -d --wait --wait-timeout 120
+
+Before docker compose down (without -v):
+NAME                      IMAGE                     COMMAND                  SERVICE   CREATED          STATUS                    PORTS
+lab09-nghia-check-api-1   study-assistant-api:0.9   "uvicorn assistant_a…"   api       23 seconds ago   Up 20 seconds (healthy)   0.0.0.0:8000->8000/tcp, [::]:8000->8000/tcp
+lab09-nghia-check-ui-1    study-assistant-ui:0.9    "streamlit run ui/ap…"   ui        21 seconds ago   Up 15 seconds             0.0.0.0:8501->8501/tcp, [::]:8501->8501/tcp
+GET /health: {"status":"ok","version":"1.0.0"}
+GET /v1/feedback: {"id":1,"request_id":"952c168c4bee","rating":1,"created_at":"2026-12-11T15:46:10.673811"}
+API container ID: 2841f1b5d932d661c1bc2ab1a46d632510184aca29068f0b5d4cb50783737053
+UI container ID: ba6a4348793418819dbcf1bfda23a7c6aff570ed923f9ab3f4bff6c7818501c9
+
+After docker compose up -d --wait:
+NAME                      IMAGE                     COMMAND                  SERVICE   CREATED         STATUS                   PORTS
+lab09-nghia-check-api-1   study-assistant-api:0.9   "uvicorn assistant_a…"   api       7 seconds ago   Up 6 seconds (healthy)   0.0.0.0:8000->8000/tcp, [::]:8000->8000/tcp
+lab09-nghia-check-ui-1    study-assistant-ui:0.9    "streamlit run ui/ap…"   ui        7 seconds ago   Up 1 second              0.0.0.0:8501->8501/tcp, [::]:8501->8501/tcp
+GET /health: {"status":"ok","version":"1.0.0"}
+UI health HTTP status: 200
+GET /v1/feedback: {"id":1,"request_id":"952c168c4bee","rating":1,"created_at":"2026-12-11T15:46:10.673811"}
+API container ID: cc927f3cc36a25a2eaa62d5f9179b5d5d0b9d20fdc84de22880ebd96b2034a5b
+UI container ID: ca9ee8a7440bdfc6d8fc33915ff2d432a9d86016eafeded87c4bfc4428da9fb4
+
+PASS: Both containers were recreated. The original thumbs-up stayed in SQLite on the named volume.
