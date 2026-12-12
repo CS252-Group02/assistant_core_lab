@@ -1,39 +1,60 @@
-# Runbook — Study Assistant
+﻿# Study Assistant runbook
 
-## Start (local, with Docker)
-```
-cp .env.example .env          # edit values; never commit .env
-docker compose up --build     # UI http://localhost:8501, API http://localhost:8000/docs
-docker compose logs -f api    # follow API logs
-docker compose down           # stop (the database volume is kept)
-```
+Run commands from the repository root in **PowerShell** with Docker Desktop
+running Linux containers and Docker Compose v2 or later. Keep the same checkout
+and Compose project name throughout startup, persistence checks, and rollback.
 
-## Start (without Docker)
-```
-pip install -r requirements.txt -r requirements-ui.txt && pip install -e .
-uvicorn assistant_api.main:create_app --factory       # terminal 1
-streamlit run ui/app.py                               # terminal 2
+## Start with Docker
+
+Create `.env` only if it does not already exist:
+
+```powershell
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
-## Health
-| Check | Command | Healthy |
-|---|---|---|
-| API alive | `curl localhost:8000/health` | `{"status":"ok"}` |
-| Containers | `docker compose ps` | `api` is `healthy`, `ui` is `running` |
+Edit `.env` locally: replace `API_ADMIN_KEY` and `SESSION_SALT` with private
+values and keep `LLM_PROVIDER=stub` for an offline check. Keep the salt stable
+across restarts. Never commit `.env` or include secrets in logs/screenshots.
 
-## Common problems
-| Symptom | Likely cause | Action |
-|---|---|---|
-| UI says backend not reachable | API container not healthy, or wrong `ASSISTANT_API_URL` | `docker compose ps`, `docker compose logs api` |
-| every answer "I don't know" | knowledge base not in the image | check `data/kb/` is copied (`COPY data/ data/`) |
-| 500 on `/v1/chat` | bad `.env` value | `docker compose logs api`; compare with `.env.example` |
+```powershell
+$env:COMPOSE_PROJECT_NAME = 'study-assistant'
+docker compose version
+docker compose config --quiet
+docker compose up --build -d --wait --wait-timeout 120
+docker compose ps
+Invoke-RestMethod http://localhost:8000/health
+```
 
-## Release and rollback
-1. Merge to `main` only when CI is green.
-2. After independent verification, tag the release `v0.9-deploy`.
-3. Build images with the tag: `docker build -t study-assistant-api:0.9 .`
-4. **Rollback:** run the previous image tag (`study-assistant-api:0.8`), or `git revert` the bad commit and let CI rebuild.
+Expect API `healthy`, UI running, and health status `ok` with version `1.0.0`.
+Open <http://localhost:8501> and ask `Where is the library?`.
+API documentation is at <http://localhost:8000/docs>.
 
-## Secrets
-- `.env` on the machine that runs the service; GitHub **Actions secrets** for CI.
-- Never in the image, the repository, logs or screenshots.
+The UI talks to `http://api:8000` inside the Compose network and starts after
+the API health check passes. Your browser uses the published host ports 8501
+and 8000. The UI being running alone does not prove chat works; check it in
+the browser.
+
+```powershell
+docker compose logs --tail 100 api ui
+docker compose logs -f api
+# Ctrl+C stops following logs; containers keep running.
+docker compose down
+```
+
+`down` stops and removes the containers while keeping the database volume.
+Do not use `down -v` when preserving feedback.
+
+## Start without Docker
+
+```powershell
+pip install -r requirements.txt -r requirements-ui.txt
+pip install -e .
+uvicorn assistant_api.main:create_app --factory --host 127.0.0.1 --port 8000
+```
+
+In a second terminal, from the repository root:
+
+```powershell
+$env:ASSISTANT_API_URL = 'http://127.0.0.1:8000'
+streamlit run ui/app.py --server.port 8501
+```
