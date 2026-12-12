@@ -45,7 +45,13 @@ jobs:
       - name: Build UI image
         run: docker build -f Dockerfile.ui -t study-assistant-ui:${{ github.sha }} .
       - name: Smoke test the API container
+        shell: bash
         run: |
-          docker run -d --name api -p 8000:8000 study-assistant-api:${{ github.sha }}
-          for i in $(seq 1 20); do curl -fs http://127.0.0.1:8000/health && break; sleep 1; done
-          curl -fs -X POST http://127.0.0.1:8000/v1/chat -H "Content-Type: application/json" -d '{"message":"hi"}'
+          docker run --detach --name api --publish 127.0.0.1:8000:8000 \
+            --env LLM_PROVIDER=stub "study-assistant-api:${{ github.sha }}"
+          trap 'docker logs api' ERR
+          bash scripts/smoke_api_container.sh
+          docker exec api sh -ec '
+            test "$(id -u)" -ne 0 || { echo "Expected a non-root API user" >&2; exit 1; }
+            test -s /data/assistant.db || { echo "Expected a populated SQLite file under /data" >&2; exit 1; }
+          '
