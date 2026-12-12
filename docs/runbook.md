@@ -92,3 +92,41 @@ contain expanded secrets and must not be copied into evidence.
 | Answers unexpectedly abstain | Check the packaged knowledge base and `KB_DIR`; use the stub provider for the offline smoke check. |
 | Admin feedback returns 401 | Use the current API container's `API_ADMIN_KEY` in the `X-API-Key` header. Recreate the API after changing the key. |
 | Feedback appears missing | Confirm the same Compose project and named volume are being used; do not remove the volume. |
+
+## Verify feedback survives container recreation
+
+Start both services as above and keep this PowerShell session open. Enter the
+admin key from your local `.env` without printing it:
+
+```powershell
+$adminSecret = Read-Host 'Local API_ADMIN_KEY' -AsSecureString
+$adminCredential = [pscredential]::new('admin', $adminSecret)
+$headers = @{ 'X-API-Key' = $adminCredential.GetNetworkCredential().Password }
+$chatBody = @{ message = 'Where is the library?'; session_id = 'c3-synthetic' } | ConvertTo-Json
+$chat = Invoke-RestMethod http://localhost:8000/v1/chat -Method Post -ContentType 'application/json' -Body $chatBody
+$voteBody = @{ request_id = $chat.request_id; rating = 1 } | ConvertTo-Json
+$vote = Invoke-RestMethod http://localhost:8000/v1/feedback -Method Post -ContentType 'application/json' -Body $voteBody
+$before = @(Invoke-RestMethod 'http://localhost:8000/v1/feedback?limit=100' -Headers $headers)
+$saved = @($before | Where-Object { $_.id -eq $vote.id -and $_.request_id -eq $chat.request_id -and $_.rating -eq 1 })
+if ($saved.Count -ne 1) { throw 'Thumbs-up not found before recreation' }
+$beforeApi = docker compose ps -q api
+$beforeUi = docker compose ps -q ui
+docker compose down
+docker compose up -d --no-build --wait --wait-timeout 120
+docker compose ps
+Invoke-RestMethod http://localhost:8000/health
+$afterApi = docker compose ps -q api
+$afterUi = docker compose ps -q ui
+if (-not $afterApi -or -not $afterUi -or $beforeApi -eq $afterApi -or $beforeUi -eq $afterUi) {
+    throw 'Both containers must be recreated and running'
+}
+$after = @(Invoke-RestMethod 'http://localhost:8000/v1/feedback?limit=100' -Headers $headers)
+$retained = @($after | Where-Object { $_.id -eq $vote.id -and $_.request_id -eq $chat.request_id -and $_.rating -eq 1 })
+if ($retained.Count -ne 1) { throw 'Original thumbs-up missing after recreation' }
+$retained | Select-Object id, request_id, rating, created_at
+```
+
+Reopen the UI and verify chat still works. Record the revision, image tags,
+container IDs before/after, health result, and unchanged feedback row. Run this
+check without concurrent feedback traffic so the target remains within the
+latest 100 rows. Never include `$headers`, `.env`, or admin-key values in evidence.
