@@ -130,3 +130,53 @@ Reopen the UI and verify chat still works. Record the revision, image tags,
 container IDs before/after, health result, and unchanged feedback row. Run this
 check without concurrent feedback traffic so the target remains within the
 latest 100 rows. Never include `$headers`, `.env`, or admin-key values in evidence.
+
+## Release and rollback
+
+Merge only after CI and the required runtime checks pass. Record both tested
+image tags and retain those images before upgrading. A Git release tag alone
+does not create a Docker image. Build a new pair under new, unique tags:
+
+```powershell
+$env:API_IMAGE_TAG = 'candidate-api'
+$env:UI_IMAGE_TAG = 'candidate-ui'
+docker compose build
+docker compose up -d --no-build --wait --wait-timeout 120
+```
+
+Replace these example tags with the team's actual release tags. For rollback,
+select the previously verified pair already present locally (use `docker image
+ls` to find them), then recreate services **without building or pulling**:
+
+```powershell
+$env:API_IMAGE_TAG = Read-Host 'Previously verified local API image tag'
+$env:UI_IMAGE_TAG = Read-Host 'Previously verified local UI image tag'
+if ([string]::IsNullOrWhiteSpace($env:API_IMAGE_TAG) -or [string]::IsNullOrWhiteSpace($env:UI_IMAGE_TAG)) {
+    throw 'Both previous image tags are required'
+}
+docker image inspect "study-assistant-api:$env:API_IMAGE_TAG" "study-assistant-ui:$env:UI_IMAGE_TAG" --format '{{.Id}}'
+if ($LASTEXITCODE -ne 0) { throw 'Previous images must be available locally before rollback' }
+docker compose up -d --no-build --pull never --force-recreate --wait --wait-timeout 120
+docker compose ps
+Invoke-RestMethod http://localhost:8000/health
+```
+
+Keep the same `COMPOSE_PROJECT_NAME`, `.env`, salt, and volume. Reopen the UI,
+check chat, and rerun the `$after` / `$retained` lookup from the persistence
+section to confirm the original thumbs-up is still present. Record the selected
+tags and results. Do not claim rollback was exercised if previous images are
+unavailable. An image rollback assumes schema compatibility; stop and assess
+database recovery separately if a future release makes incompatible changes.
+
+For a later return to the default `0.9` tags, remove these shell overrides
+(also remove any tag overrides you deliberately added to `.env`):
+
+```powershell
+Remove-Item Env:API_IMAGE_TAG, Env:UI_IMAGE_TAG -ErrorAction SilentlyContinue
+```
+
+After completing authenticated checks, clear the in-memory credentials:
+
+```powershell
+Remove-Variable headers, adminCredential, adminSecret -ErrorAction SilentlyContinue
+```
