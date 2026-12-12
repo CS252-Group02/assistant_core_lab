@@ -63,6 +63,19 @@ def test_chat_validation_error(client: TestClient) -> None:
     assert response.json()["error"]["code"] == "invalid_request"
 
 
+@pytest.mark.parametrize("message", ["   ", "\t", "\n", " \t\n "])
+def test_chat_rejects_whitespace_only_messages(client: TestClient, message: str) -> None:
+    response = client.post("/v1/chat", json={"message": message})
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "invalid_request"
+
+
+def test_chat_accepts_nonblank_message_with_surrounding_whitespace(client: TestClient) -> None:
+    response = client.post("/v1/chat", json={"message": "  hello\t"})
+    assert response.status_code == 200
+    assert response.json()["intent"] == "greeting"
+
+
 def test_rate_limit(client: TestClient, settings: Settings) -> None:
     for _ in range(settings.rate_limit_per_min):
         response = client.post("/v1/chat", json={"message": "Where is the Library?"})
