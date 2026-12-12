@@ -1,0 +1,16 @@
+# never copy these into an image
+.env
+.env.*
+.venv/
+.venv*/
+.git/
+**/__pycache__/
+*.pyc
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+.pytest_cache/
+.ruff_cache/
+redteam/report.md
+tests/

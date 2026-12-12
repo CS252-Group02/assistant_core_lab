@@ -95,3 +95,13 @@ and the interfaces expected by the acceptance tests.
 
 See [setup verification](docs/lab5/setup-verification.md) for the initial test
 results and the expected unfinished-work failures.
+
+## Lab 09 containers and CI
+
+Copy `.env.example` to `.env` and set disposable local credentials before
+running `docker compose up --build`. The API health endpoint is
+`http://localhost:8000/health` and Streamlit runs on `http://localhost:8501`.
+See the [runbook](docs/runbook.md) for persistence, health checks, and rollback.
+
+Run `python scripts/check_lab9.py` after installing `requirements.txt`.
+For the full test suite, also install `requirements-ui.txt`.
