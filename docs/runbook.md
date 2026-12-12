@@ -58,3 +58,37 @@ In a second terminal, from the repository root:
 $env:ASSISTANT_API_URL = 'http://127.0.0.1:8000'
 streamlit run ui/app.py --server.port 8501
 ```
+
+## Runtime configuration and troubleshooting
+
+The API receives settings from the local `.env` at container creation. Compose
+explicitly overrides `DATABASE_URL` with `sqlite:////data/assistant.db`; the
+local `.env.example` default `sqlite:///assistant.db` cannot redirect container
+writes outside the mounted `assistant-data:/data` volume. Outside Docker,
+the local relative path still applies. The named volume is scoped to the Compose
+project, so a different project name creates a different database volume.
+
+`API_IMAGE_TAG` and `UI_IMAGE_TAG` select images independently and default to
+`0.9`. PowerShell environment variables override matching Compose interpolation
+values in `.env`. The UI's API URL is explicitly `http://api:8000` in Compose.
+
+After editing API runtime settings in `.env`, recreate the API:
+
+```powershell
+docker compose up -d --no-build --force-recreate --wait api
+```
+
+`docker compose restart` does not apply changed environment variables. Keep the
+session salt unchanged to preserve the meaning of existing session hashes.
+Use `docker compose config --quiet` for validation; the full config output can
+contain expanded secrets and must not be copied into evidence.
+
+| Symptom | Check and action |
+|---|---|
+| Docker command unavailable or daemon unreachable | Install/start Docker Desktop, enable Linux containers, then run `docker version`. |
+| Port 8000 or 8501 already allocated | Stop the conflicting local API/UI or other Compose project, then retry startup. |
+| UI cannot reach backend | Check `docker compose ps` and `docker compose logs --tail 100 api ui`; the UI must use `http://api:8000`. |
+| API unhealthy or chat returns 500 | Review API logs and local settings; confirm the mounted `/data` is writable by the image's non-root user. |
+| Answers unexpectedly abstain | Check the packaged knowledge base and `KB_DIR`; use the stub provider for the offline smoke check. |
+| Admin feedback returns 401 | Use the current API container's `API_ADMIN_KEY` in the `X-API-Key` header. Recreate the API after changing the key. |
+| Feedback appears missing | Confirm the same Compose project and named volume are being used; do not remove the volume. |
