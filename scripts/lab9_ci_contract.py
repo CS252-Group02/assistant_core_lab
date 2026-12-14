@@ -74,4 +74,16 @@ def validate_ci_workflow(text: str) -> list[CheckResult]:
             "secrets.LLM_API_KEY" not in text,
             "do not inject a live LLM key into standard CI",
         ),
+        CheckResult("CI runs Ruff", "ruff check ." in test_run, "run ruff check . in the test job"),
+        CheckResult("CI runs pytest", "pytest -q" in test_run, "run pytest -q in the test job"),
+        CheckResult(
+            "CI runs the Lab 08 red-team suite",
+            "python redteam/run_redteam.py" in test_run,
+            "run python redteam/run_redteam.py in the test job",
+        ),
+        CheckResult(
+            "CI runs the offline evaluation",
+            "python eval/compare_paths.py" in test_run,
+            "run python eval/compare_paths.py in the test job",
+        ),
     ]
