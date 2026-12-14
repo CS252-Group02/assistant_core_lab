@@ -26,6 +26,14 @@ def validate_ci_workflow(text: str) -> list[CheckResult]:
 
     triggers = workflow.get("on", {})
     permissions = workflow.get("permissions", {})
+    test_job = workflow.get("jobs", {}).get("test", {})
+    test_run = _run_text(test_job)
+    test_env = test_job.get("env", {})
+    setup_python = any(
+        step.get("uses", "").startswith("actions/setup-python@")
+        and step.get("with", {}).get("python-version") == "3.12"
+        for step in test_job.get("steps", [])
+    )
     return [
         CheckResult("CI workflow is valid YAML", True),
         CheckResult(
@@ -43,5 +51,27 @@ def validate_ci_workflow(text: str) -> list[CheckResult]:
             "CI permissions are read-only",
             permissions.get("contents") == "read",
             "set permissions.contents to read",
+        ),
+        CheckResult(
+            "test job uses Python 3.12",
+            setup_python,
+            "configure actions/setup-python with python-version 3.12",
+        ),
+        CheckResult(
+            "test job installs application and UI/test dependencies",
+            "pip install -r requirements.txt" in test_run
+            and "-r requirements-ui.txt" in test_run
+            and "pip install -e ." in test_run,
+            "install requirements.txt, requirements-ui.txt, and the project",
+        ),
+        CheckResult(
+            "test job uses the offline LLM stub",
+            test_env.get("LLM_PROVIDER") == "stub",
+            "set test job env LLM_PROVIDER to stub",
+        ),
+        CheckResult(
+            "CI does not require a live LLM API key",
+            "secrets.LLM_API_KEY" not in text,
+            "do not inject a live LLM key into standard CI",
         ),
     ]
