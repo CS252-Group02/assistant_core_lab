@@ -27,13 +27,17 @@ def validate_ci_workflow(text: str) -> list[CheckResult]:
     triggers = workflow.get("on", {})
     permissions = workflow.get("permissions", {})
     test_job = workflow.get("jobs", {}).get("test", {})
+    docker_job = workflow.get("jobs", {}).get("docker", {})
     test_run = _run_text(test_job)
+    docker_run = _run_text(docker_job)
     test_env = test_job.get("env", {})
     setup_python = any(
         step.get("uses", "").startswith("actions/setup-python@")
         and step.get("with", {}).get("python-version") == "3.12"
         for step in test_job.get("steps", [])
     )
+    needs = docker_job.get("needs", [])
+    docker_needs_test = "test" in (needs if isinstance(needs, list) else [needs])
     return [
         CheckResult("CI workflow is valid YAML", True),
         CheckResult(
@@ -85,5 +89,16 @@ def validate_ci_workflow(text: str) -> list[CheckResult]:
             "CI runs the offline evaluation",
             "python eval/compare_paths.py" in test_run,
             "run python eval/compare_paths.py in the test job",
+        ),
+        CheckResult("Docker job waits for tests", docker_needs_test, "set docker.needs to test"),
+        CheckResult(
+            "CI builds the API image with the commit SHA tag",
+            "docker build -t study-assistant-api:${{ github.sha }} ." in docker_run,
+            "tag the API image with github.sha",
+        ),
+        CheckResult(
+            "CI builds the UI image with the commit SHA tag",
+            "docker build -f Dockerfile.ui -t study-assistant-ui:${{ github.sha }} ." in docker_run,
+            "tag the UI image with github.sha",
         ),
     ]
