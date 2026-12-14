@@ -103,7 +103,11 @@ def test_missing_ci_requirement_is_reported(old, new, label):
 
 def test_live_llm_key_reference_is_rejected():
     workflow = WORKFLOW_PATH.read_text(encoding="utf-8")
-    workflow += '\n      LLM_API_KEY: ${{ secrets.LLM_API_KEY }}\n'
+    workflow = workflow.replace(
+        "      LLM_PROVIDER: stub\n",
+        "      LLM_PROVIDER: stub\n      LLM_API_KEY: ${{ secrets.LLM_API_KEY }}\n",
+        1,
+    )
 
     result = _result_for(workflow, "CI does not require a live LLM API key")
 
