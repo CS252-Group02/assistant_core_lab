@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 import yaml
+from lab9_ci_contract import validate_ci_workflow
 
 root = Path(__file__).resolve().parents[1]
 ok_count = fail_count = 0
@@ -77,16 +78,9 @@ check(
 check("api reads secrets from .env", svc.get("api", {}).get("env_file") in (".env", [".env"]))
 check("database on a named volume", bool(comp.get("volumes")), "volumes: assistant-data:/data")
 
-try:
-    ci = yaml.safe_load(read(".github/workflows/ci.yml")) or {}
-except yaml.YAMLError as exc:
-    ci = {}
-    check("ci.yml is valid YAML", False, str(exc))
 ci_text = read(".github/workflows/ci.yml", code_only=True)
-check("CI runs on pull requests", "pull_request" in ci_text)
-check("CI runs ruff", "ruff check" in ci_text)
-check("CI runs pytest", bool(re.search(r"run:\s*pytest", ci_text)))
-check("CI builds the Docker image", "docker build" in ci_text)
+for result in validate_ci_workflow(ci_text):
+    check(result.label, result.passed, result.hint)
 
 print(f"\n{ok_count} OK, {fail_count} to fix")
 sys.exit(1 if fail_count else 0)
